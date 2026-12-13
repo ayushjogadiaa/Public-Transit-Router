@@ -1,6 +1,6 @@
 import pytest
 
-from src.routing.dijkstra import shortest_times
+from src.routing.dijkstra import Leg, count_transfers, shortest_path, shortest_times
 from src.routing.graph import Graph
 
 
@@ -94,3 +94,79 @@ def test_max_time_zero(tmp_path):
 def test_max_time_six_excludes_t(tmp_path):
     g = _practice_graph(tmp_path)
     assert "T" not in shortest_times(g, "S", max_time_s=6)
+
+
+def test_shortest_path_practice_graph(tmp_path):
+    g = _practice_graph(tmp_path)
+    result = shortest_path(g, "S", "T")
+    assert result is not None
+    total, legs = result
+    assert total == 8
+    stops = [legs[0].from_stop] + [leg.to_stop for leg in legs]
+    assert stops == ["S", "A", "B", "C", "T"]
+
+
+def test_shortest_path_leg_chaining(tmp_path):
+    g = _practice_graph(tmp_path)
+    result = shortest_path(g, "S", "T")
+    assert result is not None
+    total, legs = result
+    assert legs[0].from_stop == "S"
+    assert legs[-1].to_stop == "T"
+    for i in range(len(legs) - 1):
+        assert legs[i].to_stop == legs[i + 1].from_stop
+    assert sum(leg.seconds for leg in legs) == total
+
+
+def test_shortest_path_picks_faster_route_id(tmp_path):
+    g = _build_graph(
+        tmp_path,
+        stops=["A", "B"],
+        edges=[("A", "B", "R1", 120), ("A", "B", "R2", 150)],
+    )
+    result = shortest_path(g, "A", "B")
+    assert result == (120.0, [Leg("A", "B", "R1", 120.0)])
+
+
+def test_shortest_path_unreachable_returns_none(tmp_path):
+    g = _build_graph(
+        tmp_path,
+        stops=["S", "A", "U"],
+        edges=[("S", "A", "R1", 5)],
+    )
+    assert shortest_path(g, "S", "U") is None
+
+
+def test_shortest_path_same_stop(tmp_path):
+    g = _build_graph(tmp_path, stops=["A", "B"], edges=[("A", "B", "R1", 10)])
+    assert shortest_path(g, "A", "A") == (0.0, [])
+
+
+def test_shortest_path_respects_max_time(tmp_path):
+    g = _practice_graph(tmp_path)
+    assert shortest_path(g, "S", "T", max_time_s=6) is None
+
+
+def _legs_for_routes(routes: list[str]) -> list[Leg]:
+    return [Leg(f"S{i}", f"S{i + 1}", r, 60.0) for i, r in enumerate(routes)]
+
+
+def test_count_transfers_empty_and_single():
+    assert count_transfers([]) == 0
+    assert count_transfers(_legs_for_routes(["R1"])) == 0
+
+
+def test_count_transfers_same_route():
+    assert count_transfers(_legs_for_routes(["R1", "R1", "R1"])) == 0
+
+
+def test_count_transfers_switch_back_counts():
+    assert count_transfers(_legs_for_routes(["R1", "R2", "R1"])) == 2
+
+
+def test_count_transfers_grouped_routes():
+    assert count_transfers(_legs_for_routes(["R1", "R1", "R2", "R2", "R3"])) == 2
+
+
+def test_count_transfers_real_sequence():
+    assert count_transfers(_legs_for_routes(["3963", "4280", "4280", "5685", "6376"])) == 3
