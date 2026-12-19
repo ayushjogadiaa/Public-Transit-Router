@@ -6,3 +6,6 @@ Standard maps are all about speed and completely ignore the real world friction 
 - **Directed edge construction:** Edges are built from consecutive stop pairs within each trip (`next_arrival - current_departure`). Samples with missing or negative durations are dropped before aggregating the median travel time (`weight_s`) per `(from_stop, to_stop, route_id)`.
 - **30 s floor & implied-speed check:** Many GTFS stop times are rounded to whole minutes, producing 0 s hops between nearby stops and implausibly high implied speeds. Applying a 30 s minimum floor to `weight_s` after taking the median prevents zero-cost edges and keeps implied inter-stop speeds physically realistic.
 - **Future work:** Incorporate BEST and expand from a single-agency graph to a connected multi-agency transit graph with transfer edges.
+
+## Routing
+The router runs Dijkstra over `(stop, route)` states using a configurable transfer penalty (`penalty_s`) so paths can trade off travel time against fewer bus transfers.
